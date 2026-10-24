@@ -1,0 +1,47 @@
+version: 2
+
+sources:
+  - name: olist
+    description: >
+      Brazilian e-commerce public dataset by Olist (orders 2016-09 to 2018-10), landed as-is
+      (all TEXT) by `olist load`. Each row carries `_batch_id`, `_source_file`,
+      `_source_sha256` and `_loaded_at` for lineage; see `audit.load_log`.
+    schema: raw
+    tables:
+      - name: orders
+        description: One row per order, with its lifecycle timestamps.
+        columns:
+          - name: order_id
+            data_tests: [unique, not_null]
+      - name: order_items
+        description: One row per item (line) of an order.
+      - name: order_payments
+        description: One row per payment method used on an order.
+      - name: order_reviews
+        description: Customer satisfaction surveys sent after delivery (or estimated delivery).
+      - name: customers
+        description: >
+          One row per order-customer. Note `customer_id` is generated per order;
+          `customer_unique_id` identifies the person.
+        columns:
+          - name: customer_id
+            data_tests: [unique, not_null]
+      - name: sellers
+        columns:
+          - name: seller_id
+            data_tests: [unique, not_null]
+      - name: products
+        columns:
+          - name: product_id
+            data_tests: [unique, not_null]
+      - name: geolocation
+        description: Zip-code-prefix to lat/lng samples (~1M rows, many per prefix).
+      - name: product_category_translation
+        description: Portuguese to English category names.
+
+  - name: serving
+    description: Tables written by the ML application (DDL in macros/create_serving_tables.sql).
+    schema: serving
+    tables:
+      - name: predictions
+        description: One row per (order, model version) scored by `olist score`.

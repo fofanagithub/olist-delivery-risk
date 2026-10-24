@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Data & artefacts (reproducible from code + pinned sources)
+data/
+mlartifacts/
+mlruns/
+*.log
+
+# dbt
+transform/target/
+transform/logs/
+transform/dbt_packages/
+
+# Secrets
+.env
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

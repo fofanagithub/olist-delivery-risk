@@ -1,0 +1,111 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OLIST_PG_HOST: localhost
+  OLIST_PG_PORT: "5432"
+  OLIST_PG_USER: olist
+  OLIST_PG_PASSWORD: olist
+  OLIST_PG_DATABASE: warehouse
+  OLIST_DATA_DIR: tests/fixtures/olist_sample
+  OLIST_REPORT_DIR: /tmp/reports
+  MLFLOW_TRACKING_URI: http://127.0.0.1:5000
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  DBT_PROFILES_DIR: .
+
+jobs:
+  lint-and-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: {python-version: "3.12", enable-cache: true, activate-environment: true}
+      - run: uv pip install -r requirements/dev.lock && uv pip install --no-deps -e .
+      - run: ruff check src tests airflow scripts
+      - run: ruff format --check src tests airflow scripts
+      - run: pytest tests/unit --cov=olist --cov-report=term-missing
+
+  dag-integrity:
+    # Airflow is installed from its official constraints file, in its own environment.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: {python-version: "3.12", activate-environment: true}
+      - run: |
+          uv pip install "apache-airflow==3.3.2" pytest \
+            -c https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.12.txt
+      - run: pytest tests/dags --noconftest -q
+
+  pipeline-e2e:
+    # The whole pipeline on a referentially-consistent 8 % sample of the real data:
+    # load -> dbt build (all tests) -> time-travel replay -> train -> score -> monitoring.
+    runs-on: ubuntu-latest
+    needs: lint-and-unit
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: olist, POSTGRES_PASSWORD: olist, POSTGRES_DB: warehouse}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U olist" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: {python-version: "3.12", enable-cache: true, activate-environment: true}
+      - run: uv pip install -r requirements/dev.lock && uv pip install --no-deps -e .
+
+      - name: Integration tests (loader)
+        run: pytest tests/integration -m integration
+
+      - name: Ingest
+        run: olist load
+
+      - name: dbt build (models + data tests + leakage tests)
+        working-directory: transform
+        run: dbt build --exclude ml_prediction_monitoring
+
+      - name: dbt build "as of" a past date (time-travel replay must also pass every test)
+        working-directory: transform
+        run: |
+          dbt build --exclude ml_prediction_monitoring --vars '{as_of: "2018-03-01 00:00:00"}'
+          dbt build --exclude ml_prediction_monitoring
+
+      - name: Start MLflow
+        run: |
+          mlflow server --backend-store-uri sqlite:////tmp/mlflow.db --artifacts-destination /tmp/mlartifacts \
+            --host 127.0.0.1 --port 5000 --workers 1 > /tmp/mlflow.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:5000/health && break; sleep 2; done
+
+      - name: Train (quick search budget), score, monitor
+        run: |
+          olist train --quick
+          olist score
+          cd transform && dbt build --select ml_prediction_monitoring
+
+      - name: API smoke test against the registered champion
+        run: |
+          uvicorn olist.api.main:app --port 8000 > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 2; done
+          ORDER=$(psql "host=localhost user=olist password=olist dbname=warehouse" -Atc \
+            "select order_id from ml.ml_order_features where is_late limit 1")
+          curl -sf "localhost:8000/v1/orders/$ORDER/risk" | python -m json.tool
+
+      - if: failure()
+        run: tail -n 100 /tmp/mlflow.log /tmp/api.log || true
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: lint-and-unit
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose config --quiet
+      - run: docker compose build api mlflow

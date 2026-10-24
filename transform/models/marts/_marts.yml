@@ -1,0 +1,95 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: >
+      Central fact table, one row per order: lifecycle timestamps, delivery outcome
+      (right-censoring aware), basket, payment, geography, latest review and data-quality flags.
+    data_tests:
+      - equal_rowcount:
+          arguments:
+            compare_model: ref('int_orders__delivery_outcome')
+    columns:
+      - name: order_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_unique_id
+      - name: main_seller_id
+        description: Seller of the most expensive line (null for orders without items).
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_sellers')
+                field: seller_id
+      - name: delivery_outcome
+        description: on_time | late | in_flight | cancelled | unknown (see int_orders__delivery_outcome).
+      - name: is_late
+        description: True/false for labelled orders, null otherwise.
+      - name: review_score
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 5
+
+  - name: fct_order_items
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_id, order_item_id]
+      - equal_rowcount:
+          arguments:
+            compare_model: ref('stg_olist__order_items')
+
+  - name: dim_customers
+    columns:
+      - name: customer_unique_id
+        data_tests: [unique, not_null]
+
+  - name: dim_sellers
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
+
+  - name: dim_products
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: mart_delivery_performance_monthly
+    columns:
+      - name: purchase_month
+        data_tests: [unique, not_null]
+      - name: late_rate
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+  - name: mart_seller_scorecard
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
+      - name: cumulative_revenue_share
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+  - name: mart_data_quality
+    columns:
+      - name: check_name
+        data_tests: [unique, not_null]

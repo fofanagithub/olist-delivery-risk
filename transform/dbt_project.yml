@@ -1,0 +1,43 @@
+name: olist
+version: "1.0.0"
+config-version: 2
+profile: olist
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+seed-paths: ["seeds"]
+clean-targets: ["target", "dbt_packages"]
+
+on-run-start:
+  - "{{ create_serving_tables() }}"
+
+vars:
+  # "Now" of the warehouse. null = derive it from the data (latest event in raw.orders).
+  # In production this would be the run's logical date passed by Airflow.
+  as_of: null
+  # Bayesian smoothing strength (pseudo-orders) for historical late rates.
+  smoothing_m: 20
+
+models:
+  olist:
+    +persist_docs:
+      relation: true
+      columns: true
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: table
+    marts:
+      +schema: marts
+      +materialized: table
+    ml:
+      +schema: ml
+      +materialized: table
+
+data_tests:
+  olist:
+    +store_failures: false

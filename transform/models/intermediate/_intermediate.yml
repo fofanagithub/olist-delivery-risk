@@ -1,0 +1,104 @@
+version: 2
+
+models:
+  - name: int_geo__zip_centroids
+    columns:
+      - name: zip_prefix
+        data_tests: [unique, not_null]
+  - name: int_geo__state_centroids
+    columns:
+      - name: state
+        data_tests: [unique, not_null]
+  - name: int_orders__items_agg
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: main_seller_id
+        data_tests: [not_null]
+      - name: n_sellers
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 1
+  - name: int_orders__payments_agg
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: int_orders__delivery_outcome
+    description: Single source of truth for delivery outcome and label-availability time.
+    data_tests:
+      - expression_is_true:
+          arguments:
+            expression: "outcome_known_at > purchased_at"
+          config:
+            where: "outcome_known_at is not null"
+      - expression_is_true:
+          arguments:
+            expression: "(delivery_outcome in ('on_time', 'late')) = (outcome_known_at is not null)"
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: delivery_outcome
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [on_time, late, in_flight, cancelled, unknown]
+  - name: int_orders__geo
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: distance_km
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 5000   # Brazil's largest extent is ~4,400 km
+  - name: int_pit__seller_history
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: seller_n_late_prior
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+    data_tests:
+      - expression_is_true:
+          arguments:
+            expression: "seller_n_late_prior <= seller_n_outcomes_prior"
+  - name: int_pit__lane_history
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: int_pit__network_history
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+    data_tests:
+      - expression_is_true:
+          arguments:
+            expression: "net_n_late_30d <= net_n_outcomes_30d and net_n_outcomes_30d <= net_n_outcomes_prior"
+  - name: int_pit__customer_history
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: int_pit__region_history
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: int_pit__transit_backlog
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: net_in_transit
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+      - name: state_in_transit
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0

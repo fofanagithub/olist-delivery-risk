@@ -1,0 +1,16 @@
+version: 2
+
+seeds:
+  - name: br_national_holidays
+    description: >
+      Brazilian national holidays 2016-2019, including the moveable feasts derived from
+      Easter (Carnival Monday/Tuesday = Easter - 48/47 days, Good Friday = Easter - 2,
+      Corpus Christi = Easter + 60). Carnival and Corpus Christi are officially "pontos
+      facultativos" but carriers and most businesses do not operate.
+    config:
+      column_types:
+        holiday_date: date
+        holiday_name: text
+    columns:
+      - name: holiday_date
+        data_tests: [unique, not_null]

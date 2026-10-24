@@ -1,0 +1,106 @@
+# Local, fully reproducible stack:  make up  ->  make pipeline  (see README)
+#   PostgreSQL 16 : warehouse + MLflow metadata + Airflow metadata
+#   MLflow        : tracking server, model registry, artifact store   http://localhost:5000
+#   Airflow       : orchestration of the end-to-end pipeline          http://localhost:8080
+#   API           : online scoring (FastAPI, OpenAPI docs at /docs)   http://localhost:8000
+
+x-olist-env: &olist-env
+  OLIST_PG_HOST: postgres
+  OLIST_PG_PORT: "5432"
+  OLIST_PG_USER: ${POSTGRES_USER:-olist}
+  OLIST_PG_PASSWORD: ${POSTGRES_PASSWORD:-olist}
+  OLIST_PG_DATABASE: warehouse
+  OLIST_DATA_DIR: /data/raw
+  OLIST_REPORT_DIR: /app/reports
+  OLIST_ADMIN_TOKEN: ${OLIST_ADMIN_TOKEN:-change-me}
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-olist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olist}
+      POSTGRES_DB: warehouse
+    command: >
+      postgres -c shared_buffers=512MB -c work_mem=64MB -c maintenance_work_mem=256MB
+               -c max_connections=200
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d warehouse"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mlflow:
+    build: ./docker/mlflow
+    command: >
+      mlflow server
+        --backend-store-uri postgresql+psycopg://${POSTGRES_USER:-olist}:${POSTGRES_PASSWORD:-olist}@postgres:5432/mlflow
+        --artifacts-destination /mlartifacts
+        --serve-artifacts
+        --host 0.0.0.0 --port 5000 --workers 2
+        --allowed-hosts mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000
+    ports: ["5000:5000"]
+    volumes: ["mlartifacts:/mlartifacts"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  # One-off jobs:  docker compose run --rm pipeline olist load
+  pipeline:
+    build: .
+    profiles: ["tools"]
+    environment: *olist-env
+    volumes:
+      - ./data/raw:/data/raw
+      - ./reports:/app/reports
+    working_dir: /app
+    entrypoint: []
+    command: ["olist", "--help"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      mlflow: {condition: service_healthy}
+
+  api:
+    build: .
+    environment: *olist-env
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      mlflow: {condition: service_healthy}
+
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    command: standalone
+    environment:
+      <<: *olist-env
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-olist}:${POSTGRES_PASSWORD:-olist}@postgres:5432/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      # Local development only: every user is admin, no login screen.
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+      OLIST_API_URL: http://api:8000
+      OLIST_REPORT_DIR: /opt/olist/reports
+    ports: ["8080:8080"]
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./data/raw:/data/raw
+      - ./reports:/opt/olist/reports
+    depends_on:
+      postgres: {condition: service_healthy}
+      mlflow: {condition: service_healthy}
+
+volumes:
+  pgdata:
+  mlartifacts:

@@ -1,0 +1,202 @@
+version: 2
+
+models:
+  - name: ml_order_features
+    description: >
+      Feature store table for the late-delivery model. One row per non-cancelled order with
+      items. All features are point-in-time correct at `purchased_at`. The schema is an
+      enforced dbt contract: the training and serving code can rely on names and types.
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - expression_is_true:
+          arguments:
+            expression: "outcome_known_at > purchased_at"
+          config:
+            where: "outcome_known_at is not null"
+      - expression_is_true:
+          arguments:
+            expression: "(is_late is not null) = (outcome_known_at is not null)"
+    columns:
+      - name: order_id
+        data_type: text
+        description: "Primary key."
+        data_tests: [unique, not_null]
+      - name: purchased_at
+        data_type: timestamp
+        description: "Prediction point (checkout time)."
+        data_tests: [not_null]
+      - name: outcome_known_at
+        data_type: timestamp
+        description: "When the label became observable; null = unlabelled (in flight / unknown)."
+      - name: delivery_outcome
+        data_type: text
+        description: "on_time | late | in_flight | unknown."
+        data_tests: [not_null]
+      - name: is_late
+        data_type: boolean
+        description: "LABEL. Delivered after the promised date, or undelivered once the promise expired."
+      - name: delivered_at
+        data_type: timestamp
+        description: "AUXILIARY TARGET side. Delivery time (null until delivered); never a feature."
+      - name: delivery_delay_days
+        data_type: integer
+        description: "AUXILIARY TARGET. Delivered date minus promised date (days); never a feature."
+      - name: n_items
+        data_type: integer
+        description: "Number of order lines."
+        data_tests: [not_null]
+      - name: n_distinct_products
+        data_type: integer
+      - name: n_sellers
+        data_type: integer
+        description: "Distinct sellers in the basket (multi-seller orders ship separately)."
+      - name: items_value
+        data_type: double precision
+        description: "Sum of item prices (BRL)."
+      - name: freight_value
+        data_type: double precision
+        description: "Sum of freight (BRL)."
+      - name: freight_ratio
+        data_type: double precision
+        description: "Freight / items value: a proxy for remoteness and parcel size."
+      - name: total_weight_kg
+        data_type: double precision
+      - name: max_item_weight_kg
+        data_type: double precision
+      - name: total_volume_l
+        data_type: double precision
+      - name: main_category
+        data_type: text
+        description: "Category of the most expensive line."
+      - name: main_payment_type
+        data_type: text
+        description: "Payment type carrying the largest amount."
+        data_tests: [not_null]
+      - name: n_payments
+        data_type: integer
+      - name: max_installments
+        data_type: integer
+      - name: uses_voucher
+        data_type: boolean
+      - name: purchase_hour
+        data_type: integer
+      - name: purchase_dow
+        data_type: integer
+        description: "ISO day of week (1 = Monday)."
+      - name: promised_days
+        data_type: integer
+        description: "Days between purchase and the promised delivery date: Olist's own estimate."
+        data_tests: [not_null]
+      - name: promised_business_days
+        data_type: integer
+        description: "Business days (Brazilian national holidays and weekends excluded) in the promise window."
+      - name: promised_non_business_days
+        data_type: integer
+        description: "Weekend days and national holidays inside the promise window."
+      - name: seller_deadline_days
+        data_type: double precision
+        description: "Days between purchase and the seller's carrier hand-off deadline."
+      - name: customer_state
+        data_type: text
+        data_tests: [not_null]
+      - name: seller_state
+        data_type: text
+        data_tests: [not_null]
+      - name: is_same_state
+        data_type: boolean
+      - name: distance_km
+        data_type: double precision
+        description: "Great-circle distance customer <-> main seller."
+        data_tests: [not_null]
+      - name: is_geo_imputed
+        data_type: boolean
+        description: "A location fell back to its state centroid."
+      - name: seller_n_orders_prior
+        data_type: integer
+        description: "Orders the seller had received before this purchase."
+        data_tests: [not_null]
+      - name: seller_n_outcomes_prior
+        data_type: integer
+        description: "Seller orders whose outcome was known before this purchase."
+        data_tests: [not_null]
+      - name: seller_late_rate_prior
+        data_type: double precision
+        description: "Smoothed seller late rate known at purchase time."
+      - name: seller_avg_dispatch_days_prior
+        data_type: double precision
+        description: "Seller's average purchase-to-carrier days known at purchase time."
+      - name: seller_n_orders_7d
+        data_type: integer
+        description: "Seller orders in the previous 7 days (workload)."
+        data_tests: [not_null]
+      - name: seller_avg_delay_days_prior
+        data_type: double precision
+        description: "Seller's average delivery delay vs promise (days, negative = early), known at purchase."
+      - name: lane_n_outcomes_prior
+        data_type: integer
+        description: "Known outcomes on the seller-state -> customer-state lane."
+        data_tests: [not_null]
+      - name: lane_late_rate_prior
+        data_type: double precision
+        description: "Smoothed lane late rate known at purchase time."
+      - name: lane_avg_lead_days_prior
+        data_type: double precision
+        description: "Average purchase-to-delivery days on the lane, known at purchase."
+      - name: lane_avg_delay_days_prior
+        data_type: double precision
+        description: "Average delay vs promise on the lane, known at purchase."
+      - name: promise_slack_vs_lane_days
+        data_type: double precision
+        description: "Promised days minus the lane's historical average lead time."
+      - name: region_n_outcomes_prior
+        data_type: integer
+        description: "Known outcomes in the customer's 3-digit postal region."
+      - name: region_late_rate_prior
+        data_type: double precision
+        description: "Smoothed late rate of the customer's postal region, known at purchase."
+      - name: region_avg_delay_days_prior
+        data_type: double precision
+        description: "Average delay vs promise in the customer's postal region."
+      - name: promise_slack_vs_region_days
+        data_type: double precision
+        description: "Promised days minus the region's historical average lead time."
+      - name: net_late_rate_prior
+        data_type: double precision
+        description: "Marketplace cumulative late rate known at purchase time."
+      - name: net_late_rate_30d
+        data_type: double precision
+        description: "Marketplace late rate over outcomes known in the last 30 days."
+      - name: net_avg_delay_days_30d
+        data_type: double precision
+        description: "Marketplace average delay vs promise over deliveries in the last 30 days."
+      - name: promise_slack_vs_network_days
+        data_type: double precision
+        description: "Promised days minus the marketplace's 30-day average lead time."
+      - name: net_n_orders_7d
+        data_type: integer
+        description: "Marketplace orders in the previous 7 days (network load)."
+        data_tests: [not_null]
+      - name: net_volume_surge
+        data_type: double precision
+        description: "Marketplace orders in the last 7 days / weekly average of the 4 weeks before (peak-season indicator)."
+      - name: net_in_transit_ratio
+        data_type: double precision
+        description: "Parcels in transit network-wide / hand-offs in the last 14 days (leading disruption indicator)."
+      - name: state_in_transit_ratio
+        data_type: double precision
+        description: "Same ratio for the customer's state."
+      - name: customer_n_orders_prior
+        data_type: integer
+        description: "Earlier purchases by the same person."
+        data_tests: [not_null]
+
+  - name: ml_prediction_monitoring
+    description: >
+      Weekly model monitoring: predictions written by `olist score` joined with the outcomes
+      that have since become known. Tracks calibration (mean predicted vs observed late rate),
+      discrimination and alert precision at the operating capacity.
+    columns:
+      - name: week_start
+        data_tests: [not_null]

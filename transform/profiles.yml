@@ -1,0 +1,13 @@
+# Credentials come from the environment; nothing secret is committed.
+olist:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('OLIST_PG_HOST', 'localhost') }}"
+      port: "{{ env_var('OLIST_PG_PORT', '5432') | as_number }}"
+      user: "{{ env_var('OLIST_PG_USER', 'olist') }}"
+      password: "{{ env_var('OLIST_PG_PASSWORD', 'olist') }}"
+      dbname: "{{ env_var('OLIST_PG_DATABASE', 'warehouse') }}"
+      schema: analytics
+      threads: 4
