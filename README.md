@@ -7,6 +7,9 @@ PostgreSQL · dbt · MLflow · Airflow · LightGBM · FastAPI · GitHub Actions
 
 [![ci](https://github.com/fofanagithub/olist-delivery-risk/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 
+**Démo en français :** `.\demo.ps1` puis http://localhost:8000/demo (explorer la base, console SQL,
+prédiction expliquée). Guide : [docs/DEMO.fr.md](docs/DEMO.fr.md).
+
 ---
 
 ## Why this problem

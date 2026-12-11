@@ -283,3 +283,10 @@ def reload_model() -> Health:
     except Exception as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"reload failed: {exc}") from exc
     return health()
+
+
+# ------------------------------------------------------------------------------- démo
+# Interface de démonstration en français (explorer la base, console SQL, prédiction) : /demo
+from olist.api.demo import router as demo_router  # noqa: E402
+
+app.include_router(demo_router)
