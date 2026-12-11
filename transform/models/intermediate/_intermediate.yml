@@ -102,3 +102,17 @@ models:
           - accepted_range:
               arguments:
                 min_value: 0
+  - name: int_pit__category_history
+    description: "Historique point-in-time de la catégorie principale du panier (feature engineering)."
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: int_pit__seller_recent
+    description: "Retards du vendeur principal sur les 60 derniers jours, connus à l'achat."
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+    data_tests:
+      - expression_is_true:
+          arguments:
+            expression: "seller_n_late_60d <= seller_n_outcomes_60d"

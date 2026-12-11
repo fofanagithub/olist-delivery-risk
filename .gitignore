@@ -26,3 +26,6 @@ transform/dbt_packages/
 .idea/
 .vscode/
 .DS_Store
+
+# surcharge Docker locale (code monté en volume)
+docker-compose.override.yml

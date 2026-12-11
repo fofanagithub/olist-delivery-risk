@@ -158,6 +158,13 @@ MONOTONE_DIRECTIONS: dict[str, int] = {
     "state_in_transit_ratio": +1,
     "seller_avg_dispatch_days_prior": +1,
     "distance_km": +1,
+    # v2
+    "promise_slack_vs_seller_days": -1,
+    "promise_slack_vs_category_days": -1,
+    "carrier_window_days": -1,
+    "dispatch_slack_days": -1,
+    "seller_late_rate_60d": +1,
+    "category_late_rate_prior": +1,
 }
 
 

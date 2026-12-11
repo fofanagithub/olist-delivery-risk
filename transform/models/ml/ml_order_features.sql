@@ -30,6 +30,8 @@ network      as (select * from {{ ref('int_pit__network_history') }}),
 customer     as (select * from {{ ref('int_pit__customer_history') }}),
 region       as (select * from {{ ref('int_pit__region_history') }}),
 backlog      as (select * from {{ ref('int_pit__transit_backlog') }}),
+category     as (select * from {{ ref('int_pit__category_history') }}),
+seller_rec   as (select * from {{ ref('int_pit__seller_recent') }}),
 calendar     as (select date_day, business_day_index from {{ ref('dim_date') }}),
 
 joined as (
@@ -87,6 +89,11 @@ joined as (
         n.net_n_orders_7d,
         n.net_volume_surge,
         c.customer_n_orders_prior,
+        sr.seller_n_outcomes_60d,
+        sr.seller_n_late_60d,
+        ct.category_n_outcomes_prior,
+        ct.category_n_late_prior,
+        ct.category_avg_lead_days_prior,
         n.net_n_late_prior::numeric / nullif(n.net_n_outcomes_prior, 0) as net_late_rate_prior
     from outcome as o
     join items as i using (order_id)
@@ -97,6 +104,8 @@ joined as (
     join customer as c using (order_id)
     join region as r using (order_id)
     join backlog as b using (order_id)
+    join category as ct using (order_id)
+    join seller_rec as sr using (order_id)
     join calendar as cal_p on cal_p.date_day = o.purchased_at::date
     join calendar as cal_e on cal_e.date_day = o.estimated_delivery_date
     left join payments as p using (order_id)
@@ -193,5 +202,27 @@ select
     state_in_transit_ratio::double precision                             as state_in_transit_ratio,
 
     -- customer
-    customer_n_orders_prior::integer                                     as customer_n_orders_prior
+    customer_n_orders_prior::integer                                     as customer_n_orders_prior,
+
+    -- ---- Feature engineering (v2) : toutes calculables au moment de l'achat ----------------
+    -- Marge de la promesse par rapport au délai habituel de CE vendeur (null : vendeur sans
+    -- livraison connue ; LightGBM apprend une direction pour les valeurs manquantes).
+    ((estimated_delivery_date - purchased_at::date) - seller_avg_lead_days_prior)::double precision
+                                                                         as promise_slack_vs_seller_days,
+    -- Temps laissé au transporteur après la date limite d'expédition du vendeur.
+    ((estimated_delivery_date - purchased_at::date)
+        - extract(epoch from shipping_limit_at - purchased_at) / 86400.0)::double precision
+                                                                         as carrier_window_days,
+    -- Le vendeur expédie-t-il d'habitude avant sa date limite ? (> 0 = marge)
+    (extract(epoch from shipping_limit_at - purchased_at) / 86400.0
+        - seller_avg_dispatch_days_prior)::double precision              as dispatch_slack_days,
+    -- Taux de retard récent (60 j) du vendeur, lissé vers le taux du réseau sur 30 j.
+    ({{ smoothed_rate('seller_n_late_60d', 'seller_n_outcomes_60d',
+        'coalesce(net_n_late_30d::numeric / nullif(net_n_outcomes_30d, 0), net_late_rate_prior)') }})::double precision
+                                                                         as seller_late_rate_60d,
+    -- Historique de retard de la catégorie principale, lissé vers le taux du réseau.
+    ({{ smoothed_rate('category_n_late_prior', 'category_n_outcomes_prior', 'net_late_rate_prior') }})::double precision
+                                                                         as category_late_rate_prior,
+    ((estimated_delivery_date - purchased_at::date) - category_avg_lead_days_prior)::double precision
+                                                                         as promise_slack_vs_category_days
 from joined

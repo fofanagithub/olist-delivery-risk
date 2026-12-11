@@ -5,7 +5,7 @@ built so that no number in this README depends on information from the future.**
 
 PostgreSQL · dbt · MLflow · Airflow · LightGBM · FastAPI · GitHub Actions
 
-[![ci](https://github.com/<your-user>/olist-delivery-risk/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
+[![ci](https://github.com/fofanagithub/olist-delivery-risk/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 
 ---
 

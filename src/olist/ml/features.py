@@ -24,7 +24,7 @@ DELIVERED_AT_COL = "delivered_at"
 # monotonically with calendar time. Trees use them as a clock - "which period is this?" -
 # and memorise period-specific base rates instead of learning transferable patterns.
 # Their stationary counterparts (30-day rates, volume surge ratio, smoothed rates) are used.
-NUMERIC_FEATURES: tuple[str, ...] = (
+NUMERIC_FEATURES_V1: tuple[str, ...] = (
     "n_items",
     "n_distinct_products",
     "n_sellers",
@@ -63,6 +63,21 @@ NUMERIC_FEATURES: tuple[str, ...] = (
     "state_in_transit_ratio",
     "customer_n_orders_prior",
 )
+
+# Feature engineering v2 (point-in-time, calculées dans ml_order_features.sql). Chacune a été
+# évaluée par validation croisée temporelle (scripts/experiment_features.py) AVANT tout
+# passage sur le jeu de test ; seules celles retenues entrent dans NUMERIC_FEATURES.
+CANDIDATE_FEATURES_V2: tuple[str, ...] = (
+    "promise_slack_vs_seller_days",
+    "carrier_window_days",
+    "dispatch_slack_days",
+    "seller_late_rate_60d",
+    "category_late_rate_prior",
+    "promise_slack_vs_category_days",
+)
+NUMERIC_FEATURES_V2: tuple[str, ...] = ("promise_slack_vs_seller_days",)
+
+NUMERIC_FEATURES: tuple[str, ...] = NUMERIC_FEATURES_V1 + NUMERIC_FEATURES_V2
 
 BOOLEAN_FEATURES: tuple[str, ...] = (
     "uses_voucher",
@@ -125,6 +140,12 @@ FEATURE_LABELS: dict[str, str] = {
     "state_in_transit_ratio": "Parcels piling up with carriers (customer's state)",
     "customer_state": "Customer state",
     "seller_state": "Seller state",
+    "promise_slack_vs_seller_days": "Promise slack vs. this seller's usual lead time",
+    "carrier_window_days": "Days left for the carrier after the seller's deadline",
+    "dispatch_slack_days": "Seller's deadline vs. their usual dispatch time",
+    "seller_late_rate_60d": "Seller's late rate, last 60 days",
+    "category_late_rate_prior": "Late rate of the product category",
+    "promise_slack_vs_category_days": "Promise slack vs. the category's usual lead time",
 }
 
 

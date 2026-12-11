@@ -191,6 +191,30 @@ models:
         data_type: integer
         description: "Earlier purchases by the same person."
         data_tests: [not_null]
+      - name: promise_slack_vs_seller_days
+        data_type: double precision
+        description: "v2 — Jours promis moins le délai moyen historique du vendeur."
+      - name: carrier_window_days
+        data_type: double precision
+        description: "v2 — Jours promis moins le délai d'expédition accordé au vendeur."
+      - name: dispatch_slack_days
+        data_type: double precision
+        description: "v2 — Délai d'expédition accordé moins le délai d'expédition habituel du vendeur."
+      - name: seller_late_rate_60d
+        data_type: double precision
+        description: "v2 — Taux de retard du vendeur sur 60 jours (lissé)."
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1}
+      - name: category_late_rate_prior
+        data_type: double precision
+        description: "v2 — Taux de retard historique de la catégorie principale (lissé)."
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1}
+      - name: promise_slack_vs_category_days
+        data_type: double precision
+        description: "v2 — Jours promis moins le délai moyen historique de la catégorie."
 
   - name: ml_prediction_monitoring
     description: >

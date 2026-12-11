@@ -1,0 +1,68 @@
+{
+  "top12": [
+    {
+      "feature": "state_in_transit_ratio",
+      "libelle": "Colis bloqués (État du client)",
+      "shap_moyen": 0.304
+    },
+    {
+      "feature": "seller_avg_dispatch_days_prior",
+      "libelle": "Délai d'expédition habituel du vendeur",
+      "shap_moyen": 0.2577
+    },
+    {
+      "feature": "promise_slack_vs_region_days",
+      "libelle": "Marge vs délai habituel de la région",
+      "shap_moyen": 0.2151
+    },
+    {
+      "feature": "net_in_transit_ratio",
+      "libelle": "Colis bloqués chez les transporteurs (réseau)",
+      "shap_moyen": 0.211
+    },
+    {
+      "feature": "lane_avg_lead_days_prior",
+      "libelle": "Délai habituel du trajet",
+      "shap_moyen": 0.1585
+    },
+    {
+      "feature": "promise_slack_vs_lane_days",
+      "libelle": "Marge vs délai habituel du trajet",
+      "shap_moyen": 0.1452
+    },
+    {
+      "feature": "customer_state",
+      "libelle": "État du client",
+      "shap_moyen": 0.1378
+    },
+    {
+      "feature": "distance_km",
+      "libelle": "Distance vendeur–client",
+      "shap_moyen": 0.134
+    },
+    {
+      "feature": "promise_slack_vs_seller_days",
+      "libelle": "Marge vs délai habituel du vendeur (v2)",
+      "shap_moyen": 0.1267
+    },
+    {
+      "feature": "main_category",
+      "libelle": "Catégorie de produit",
+      "shap_moyen": 0.1064
+    },
+    {
+      "feature": "seller_deadline_days",
+      "libelle": "Délai d'expédition accordé au vendeur",
+      "shap_moyen": 0.102
+    },
+    {
+      "feature": "freight_value",
+      "libelle": "Frais de port",
+      "shap_moyen": 0.0983
+    }
+  ],
+  "rang_features_v2": {
+    "promise_slack_vs_seller_days": 9
+  },
+  "n_commandes": 18793
+}

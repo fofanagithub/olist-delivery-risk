@@ -18,6 +18,9 @@ x-olist-env: &olist-env
 services:
   postgres:
     image: postgres:16-alpine
+    # Les requêtes parallèles (fenêtres glissantes, jointures de fct_orders) dépassent les 64 Mo
+    # de /dev/shm par défaut de Docker : "could not resize shared memory segment".
+    shm_size: 1gb
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-olist}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olist}
