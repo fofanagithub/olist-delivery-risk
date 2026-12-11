@@ -224,12 +224,12 @@ def _champion_score(
     # Le champion peut avoir été entraîné sur une autre liste de features
     # (ex. v1 = 44 colonnes, v2 = 45) : on lui donne exactement ses colonnes.
     try:
-        X = model[:-1].transform(test)
+        frame = model[:-1].transform(test)
         final = model[-1]
         cols = getattr(final, "feature_names_in_", None)
-        if cols is not None and isinstance(X, pd.DataFrame) and set(cols) <= set(X.columns):
-            X = X[list(cols)]
-        p = final.predict_proba(X)[:, 1]
+        if cols is not None and isinstance(frame, pd.DataFrame) and set(cols) <= set(frame.columns):
+            frame = frame[list(cols)]
+        p = final.predict_proba(frame)[:, 1]
     except Exception as exc:  # schéma incompatible : champion non comparable
         log.warning("champion v%s not comparable on current features: %s", mv.version, exc)
         return mv.version, None

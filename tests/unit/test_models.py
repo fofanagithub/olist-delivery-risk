@@ -25,7 +25,8 @@ def test_recency_weights_halve_every_half_life():
 
 
 def test_monotone_constraints_reference_real_features():
-    # Toute contrainte doit viser une feature réelle (active ou candidate v2) : attrape les fautes de frappe.
+    # Toute contrainte doit viser une feature réelle (active ou candidate v2) :
+    # attrape les fautes de frappe.
     assert set(MONOTONE_DIRECTIONS) <= set(FEATURES) | set(CANDIDATE_FEATURES_V2)
     params = LgbmConfig(monotone=True).lgbm_params(seed=0)
     assert len(params["monotone_constraints"]) == len(FEATURES)

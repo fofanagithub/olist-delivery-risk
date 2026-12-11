@@ -34,11 +34,11 @@ def test_no_import_errors(dagbag):
 
 
 def test_topology(dagbag):
-    dag = dagbag.get_dag("olist_delivery_risk")
+    dag = dagbag.dags["olist_delivery_risk"]  # parsed DAG: no metadata DB needed
     assert {t.task_id: set(t.downstream_task_ids) for t in dag.tasks} == EXPECTED
 
 
 def test_safe_defaults(dagbag):
-    dag = dagbag.get_dag("olist_delivery_risk")
+    dag = dagbag.dags["olist_delivery_risk"]  # parsed DAG: no metadata DB needed
     assert dag.max_active_runs == 1 and not dag.catchup
     assert all(t.retries >= 1 for t in dag.tasks)

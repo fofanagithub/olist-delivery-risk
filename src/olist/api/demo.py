@@ -100,7 +100,7 @@ LIBELLES: dict[str, str] = {
 
 
 # ------------------------------------------------------------------------------- utilitaires
-def _clean(v: Any) -> Any:
+def _clean(v: Any) -> Any:  # noqa: PLR0911
     """Valeur Python -> valeur JSON (dates en ISO, NaN -> null, Decimal -> float)."""
     if v is None:
         return None
@@ -166,7 +166,8 @@ def schemas() -> Response:
         """
         select n.nspname as schema, c.relname as name,
                case c.relkind when 'v' then 'vue' else 'table' end as kind,
-               case when c.relkind = 'v' then null else greatest(c.reltuples, 0)::bigint end as approx_rows,
+               case when c.relkind = 'v' then null
+                    else greatest(c.reltuples, 0)::bigint end as approx_rows,
                (select count(*) from pg_attribute a
                  where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped) as n_columns
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -219,12 +220,12 @@ def table(schema: str, table: str, limit: int = Query(50, ge=1, le=200)) -> Resp
 
 
 # ------------------------------------------------------------------------------- 2. SQL
-class Query_(BaseModel):
+class SqlQuery(BaseModel):
     sql: str
 
 
 @router.post("/demo/api/sql")
-def run_sql(q: Query_) -> Response:
+def run_sql(q: SqlQuery) -> Response:
     text = q.sql.strip()
     if not text:
         raise HTTPException(400, "requête vide")

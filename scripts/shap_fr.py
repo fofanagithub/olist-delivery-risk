@@ -73,7 +73,9 @@ def main() -> None:
     model = mlflow.sklearn.load_model(
         f"models:/{settings.registered_model_name}@{settings.champion_alias}"
     )
-    df = load_feature_table(f"purchased_at >= '{plan.test_start}' and purchased_at < '{plan.test_end}'")
+    df = load_feature_table(
+        f"purchased_at >= '{plan.test_start}' and purchased_at < '{plan.test_end}'"
+    )
     test = purchased_between(df, plan.test_start, plan.test_end)
     contrib = explain(model, test[list(FEATURES)])
     imp = contrib.drop(columns="_bias").abs().mean().sort_values()
@@ -87,7 +89,12 @@ def main() -> None:
     ax.barh(labels, top.values, color=colors, height=0.62)
     for y, v in enumerate(top.values):
         ax.text(v, y, f" {v:.3f}", va="center", fontsize=7.5, color=INK_2)
-    _style(ax, "Ce qui pèse le plus sur le risque prédit", "Moyenne |SHAP| (log-odds), commandes juin–août 2018", "")
+    _style(
+        ax,
+        "Ce qui pèse le plus sur le risque prédit",
+        "Moyenne |SHAP| (log-odds), commandes juin–août 2018",
+        "",
+    )
     ax.grid(axis="y", visible=False)
     ax.tick_params(axis="y", colors=INK)
     fig.tight_layout()
@@ -98,9 +105,12 @@ def main() -> None:
     (settings.report_dir / "shap_fr.json").write_text(
         json.dumps(
             {
-                "top12": [{"feature": c, "libelle": LIBELLES.get(c, c), "shap_moyen": round(float(v), 4)} for c, v in top[::-1].items()],
+                "top12": [
+                    {"feature": c, "libelle": LIBELLES.get(c, c), "shap_moyen": round(float(v), 4)}
+                    for c, v in top[::-1].items()
+                ],
                 "rang_features_v2": {c: rang.get(c) for c in NUMERIC_FEATURES_V2},
-                "n_commandes": int(len(test)),
+                "n_commandes": len(test),
             },
             indent=2,
             ensure_ascii=False,

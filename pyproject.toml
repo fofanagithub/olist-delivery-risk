@@ -48,11 +48,18 @@ ignore = [
     "PLC0415",  # lazy imports keep the CLI fast and the API import-light (intentional)
 ]
 
+# French labels and docs use the typographic en dash.
+allowed-confusables = ["–"]
+
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Header"]
 
 [tool.ruff.lint.per-file-ignores]
-"scripts/*" = ["F841"]  # pandas .query() references locals via @name
+"scripts/*" = [
+    "F841",  # pandas .query() references locals via @name
+    "E501",  # one-off analysis scripts: long SQL / plot titles
+    "N812",  # module aliases (D, F, M) used to patch feature lists in experiments
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit", "tests/integration"]

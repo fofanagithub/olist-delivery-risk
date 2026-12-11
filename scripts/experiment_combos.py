@@ -9,10 +9,10 @@ from __future__ import annotations
 import logging
 
 import pandas as pd
+from experiment_features import GROUPS, V1_NUMERIC, feature_set, lgbm_fit, run_cv, summarise
 
 import olist.ml.dataset as D
 import olist.ml.features as F
-from experiment_features import GROUPS, V1_NUMERIC, feature_set, lgbm_fit, run_cv, summarise
 from olist.ml.dataset import SplitPlan, load_feature_table
 from olist.ml.train import selection_folds
 from olist.settings import PROJECT_ROOT
@@ -20,7 +20,11 @@ from olist.settings import PROJECT_ROOT
 COMBOS = {
     "v1 + marge_vs_vendeur + categorie": ("marge_vs_vendeur", "categorie"),
     "v1 + marge_vs_vendeur + fenetre_transporteur": ("marge_vs_vendeur", "fenetre_transporteur"),
-    "v1 + marge + fenetre + categorie (sans 60 j)": ("marge_vs_vendeur", "fenetre_transporteur", "categorie"),
+    "v1 + marge + fenetre + categorie (sans 60 j)": (
+        "marge_vs_vendeur",
+        "fenetre_transporteur",
+        "categorie",
+    ),
 }
 
 

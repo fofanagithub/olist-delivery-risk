@@ -132,7 +132,9 @@ def summarise(name: str, reports: list[dict], ref: list[dict] | None) -> dict:
             "se_delta_roc_auc": d_roc.std(ddof=1) / np.sqrt(len(d_roc)),
             "plis_gagnes": int((d > 0).sum()),
         }
-    log.info("%s", json.dumps({k: round(v, 4) if isinstance(v, float) else v for k, v in row.items()}))
+    log.info(
+        "%s", json.dumps({k: round(v, 4) if isinstance(v, float) else v for k, v in row.items()})
+    )
     return row
 
 
@@ -150,7 +152,13 @@ def main() -> None:
     with feature_set(V1_NUMERIC):
         ref = run_cv(df, folds, lgbm_fit)
         rows.append(summarise("v1 (référence, 44 features)", ref, None))
-        rows.append(summarise("v1 + NaN imputés (médiane + indicateur)", run_cv(df, folds, lambda tr, y, c: MedianImputedLgbm(BASE_CFG).fit(tr, y, c)), ref))
+        rows.append(
+            summarise(
+                "v1 + NaN imputés (médiane + indicateur)",
+                run_cv(df, folds, lambda tr, y, c: MedianImputedLgbm(BASE_CFG).fit(tr, y, c)),
+                ref,
+            )
+        )
 
     for name, cols in GROUPS.items():
         with feature_set(V1_NUMERIC + cols):
@@ -159,7 +167,13 @@ def main() -> None:
     all_new = tuple(c for cols in GROUPS.values() for c in cols)
     with feature_set(V1_NUMERIC + all_new):
         rows.append(summarise("v1 + toutes les nouvelles", run_cv(df, folds, lgbm_fit), ref))
-        rows.append(summarise("v1 + toutes les nouvelles + NaN imputés", run_cv(df, folds, lambda tr, y, c: MedianImputedLgbm(BASE_CFG).fit(tr, y, c)), ref))
+        rows.append(
+            summarise(
+                "v1 + toutes les nouvelles + NaN imputés",
+                run_cv(df, folds, lambda tr, y, c: MedianImputedLgbm(BASE_CFG).fit(tr, y, c)),
+                ref,
+            )
+        )
 
     out = PROJECT_ROOT / "reports" / "feature_experiments.csv"
     pd.DataFrame(rows).to_csv(out, index=False)

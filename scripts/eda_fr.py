@@ -92,9 +92,7 @@ def label_stats() -> None:
 def missing_values() -> None:
     feats = NUMERIC_FEATURES_V1 + CANDIDATE_FEATURES_V2 + BOOLEAN_FEATURES + CATEGORICAL_FEATURES
     cols = ", ".join(f"avg(({c} is null)::int) as {c}" for c in feats)
-    m = read_sql(
-        f"select {cols} from ml.ml_order_features where purchased_at >= '2017-01-01'"
-    ).T[0]
+    m = read_sql(f"select {cols} from ml.ml_order_features where purchased_at >= '2017-01-01'").T[0]
     m = m.sort_values(ascending=True)
     SUMMARY["taux_nan_features"] = {k: round(float(v), 4) for k, v in m.items() if v > 0}
     nz = m[m > 0]
@@ -102,9 +100,21 @@ def missing_values() -> None:
     colors = [SERIES[1] if c in CANDIDATE_FEATURES_V2 else SERIES[0] for c in nz.index]
     ax.barh(nz.index, nz.values * 100, color=colors)
     for y, v in enumerate(nz.values):
-        ax.text(v * 100, y, f" {v:.1%}" if v >= 0.001 else " < 0,1 %", va="center", fontsize=7.5, color=INK)
+        ax.text(
+            v * 100,
+            y,
+            f" {v:.1%}" if v >= 0.001 else " < 0,1 %",
+            va="center",
+            fontsize=7.5,
+            color=INK,
+        )
     ax.set_xlim(0, max(nz.values * 100) * 1.18)
-    _style(ax, "Valeurs manquantes : rares et structurelles", "% de lignes à NULL (commandes 2017–2018) · orange = nouvelles features v2", "")
+    _style(
+        ax,
+        "Valeurs manquantes : rares et structurelles",
+        "% de lignes à NULL (commandes 2017–2018) · orange = nouvelles features v2",
+        "",
+    )
     ax.grid(axis="y", visible=False)
     _save(fig, "valeurs_manquantes.png")
 
@@ -125,12 +135,25 @@ def monthly() -> None:
     fig, (a1, a2) = plt.subplots(2, 1, figsize=(7.6, 5.4), sharex=True, height_ratios=[1.1, 1])
     a1.plot(m.purchase_month, m.late_rate * 100, color=SERIES[1], lw=2, marker="o", ms=4)
     for _, r in m.nlargest(2, "late_rate").iterrows():
-        a1.annotate(f"{r.late_rate:.0%}", (r.purchase_month, r.late_rate * 100),
-                    textcoords="offset points", xytext=(0, 6), ha="center", fontsize=8, color=INK)
+        a1.annotate(
+            f"{r.late_rate:.0%}",
+            (r.purchase_month, r.late_rate * 100),
+            textcoords="offset points",
+            xytext=(0, 6),
+            ha="center",
+            fontsize=8,
+            color=INK,
+        )
     a1.set_ylim(0, None)
-    _style(a1, "Le taux de retard varie fortement d'un mois à l'autre", "", "Commandes en retard (%)")
-    a2.plot(m.purchase_month, m.avg_promised_days, color=SERIES[0], lw=2, label="délai promis (moyenne)")
-    a2.plot(m.purchase_month, m.p50_delivery_days, color=SERIES[2], lw=2, label="délai réel (médiane)")
+    _style(
+        a1, "Le taux de retard varie fortement d'un mois à l'autre", "", "Commandes en retard (%)"
+    )
+    a2.plot(
+        m.purchase_month, m.avg_promised_days, color=SERIES[0], lw=2, label="délai promis (moyenne)"
+    )
+    a2.plot(
+        m.purchase_month, m.p50_delivery_days, color=SERIES[2], lw=2, label="délai réel (médiane)"
+    )
     a2.set_ylim(0, None)
     a2.legend(frameon=False, fontsize=8, labelcolor=INK, loc="lower left")
     _style(a2, "", "Mois d'achat", "Jours depuis l'achat")
@@ -150,8 +173,10 @@ def reviews() -> None:
     avg = (share.mul(share.index, axis=0).sum() / share.sum()).to_dict()
     SUMMARY["note_moyenne"] = {"a_l_heure": round(avg[False], 2), "en_retard": round(avg[True], 2)}
     share = share / share.sum()
-    SUMMARY["part_1_etoile"] = {"a_l_heure": round(float(share.loc[1, False]), 4),
-                                "en_retard": round(float(share.loc[1, True]), 4)}
+    SUMMARY["part_1_etoile"] = {
+        "a_l_heure": round(float(share.loc[1, False]), 4),
+        "en_retard": round(float(share.loc[1, True]), 4),
+    }
     fig, ax = plt.subplots(figsize=(6.4, 3.6))
     x = share.index.to_numpy()
     w = 0.38
@@ -159,7 +184,12 @@ def reviews() -> None:
     ax.bar(x + w / 2 + 0.01, share[True] * 100, width=w, color=SERIES[1], label="en retard")
     ax.set_xticks(x, [f"{int(s)}★" for s in x])
     ax.legend(frameon=False, fontsize=8, labelcolor=INK)
-    _style(ax, "Un colis en retard transforme les 5★ en 1★", "Note de l'avis client", "Part des commandes (%)")
+    _style(
+        ax,
+        "Un colis en retard transforme les 5★ en 1★",
+        "Note de l'avis client",
+        "Part des commandes (%)",
+    )
     ax.grid(axis="x", visible=False)
     _save(fig, "avis_retard_vs_heure.png")
 
@@ -184,8 +214,12 @@ def risk_by_slack() -> None:
     ax.set_xticks(range(len(d)), labels, fontsize=7.5)
     for i, v in enumerate(d.late_rate):
         ax.text(i, v * 100, f"{v:.0%}", ha="center", va="bottom", fontsize=8, color=INK)
-    _style(ax, "Promesse serrée = risque de retard élevé",
-           "Marge de la promesse vs délai habituel du trajet (jours)", "Commandes en retard (%)")
+    _style(
+        ax,
+        "Promesse serrée = risque de retard élevé",
+        "Marge de la promesse vs délai habituel du trajet (jours)",
+        "Commandes en retard (%)",
+    )
     ax.grid(axis="x", visible=False)
     _save(fig, "retard_par_marge.png")
 
@@ -201,8 +235,17 @@ def risk_by_state() -> None:
     )
     SUMMARY["retard_par_etat"] = dict(zip(d.customer_state, d.late_rate.round(4), strict=True))
     fig, ax = plt.subplots(figsize=(7.0, 3.4))
-    ax.bar(d.customer_state, d.late_rate * 100, color=[SERIES[1] if s in ("AL", "MA", "BA", "SE", "CE", "PI") else SERIES[0] for s in d.customer_state])
-    _style(ax, "Taux de retard par État du client (≥ 500 commandes)", "État", "Commandes en retard (%)")
+    ax.bar(
+        d.customer_state,
+        d.late_rate * 100,
+        color=[
+            SERIES[1] if s in ("AL", "MA", "BA", "SE", "CE", "PI") else SERIES[0]
+            for s in d.customer_state
+        ],
+    )
+    _style(
+        ax, "Taux de retard par État du client (≥ 500 commandes)", "État", "Commandes en retard (%)"
+    )
     ax.grid(axis="x", visible=False)
     _save(fig, "retard_par_etat.png")
 
@@ -222,7 +265,8 @@ def correlations() -> None:
     )
     pairs = pairs.reindex(pairs.rho.abs().sort_values(ascending=False).index).head(10)
     SUMMARY["paires_tres_correlees"] = [
-        {"a": r.level_0, "b": r.level_1, "rho_spearman": round(float(r.rho), 3)} for r in pairs.itertuples()
+        {"a": r.level_0, "b": r.level_1, "rho_spearman": round(float(r.rho), 3)}
+        for r in pairs.itertuples()
     ]
     desc = df.describe(percentiles=[0.01, 0.5, 0.99]).T
     SUMMARY["stats_descriptives"] = desc.round(3).to_dict(orient="index")
@@ -230,9 +274,20 @@ def correlations() -> None:
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for step in (volumes, label_stats, missing_values, monthly, reviews, risk_by_slack, risk_by_state, correlations):
+    for step in (
+        volumes,
+        label_stats,
+        missing_values,
+        monthly,
+        reviews,
+        risk_by_slack,
+        risk_by_state,
+        correlations,
+    ):
         step()
     path = get_settings().report_dir / "eda_summary.json"
-    path.write_text(json.dumps(SUMMARY, indent=2, ensure_ascii=False, default=float), encoding="utf-8")
+    path.write_text(
+        json.dumps(SUMMARY, indent=2, ensure_ascii=False, default=float), encoding="utf-8"
+    )
     print(f"figures -> {OUT}\nrésumé -> {path}")
     _ = (GRID, INK_2)
