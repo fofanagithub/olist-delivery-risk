@@ -7,8 +7,9 @@ PostgreSQL · dbt · MLflow · Airflow · LightGBM · FastAPI · GitHub Actions
 
 [![ci](https://github.com/fofanagithub/olist-delivery-risk/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 
-**Démo en français :** `.\demo.ps1` puis http://localhost:8000/demo (explorer la base, console SQL,
-prédiction expliquée). Guide : [docs/DEMO.fr.md](docs/DEMO.fr.md).
+**Démo en français :** `.\demo.ps1` puis http://localhost:8000/demo (prédire un retard,
+comprendre les données, parcourir la base). Guide : [docs/DEMO.fr.md](docs/DEMO.fr.md).
+Livrables : [présentation](livrables/Presentation_Olist.pptx) et [rapport PDF](livrables/Rapport_Olist.pdf).
 
 ---
 

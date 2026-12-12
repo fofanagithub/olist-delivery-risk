@@ -1,16 +1,13 @@
 """Interface de démonstration (en français) servie par l'API : http://localhost:8000/demo
 
-Trois onglets, pensés pour une soutenance « Database for Machine Learning » :
+Trois onglets, pensés pour un public non technique :
 
-1. Explorer la base : schémas de l'entrepôt PostgreSQL (raw -> staging -> intermediate ->
-   marts -> ml -> serving), colonnes, nombre de lignes et premières lignes de chaque table.
-2. Requêtes SQL : console en lecture seule (transaction READ ONLY + délai maximal) avec des
-   requêtes d'exemple prêtes à lancer.
-3. Prédire un retard : choisir une commande de la période de test (juin–août 2018), obtenir
-   la probabilité de retard, l'alerte et les 3 raisons principales (SHAP), puis comparer avec
-   ce qui s'est réellement passé.
+1. Prédire : choisir une commande de la période de test (juin-août 2018), voir le risque de
+   retard et ses raisons (SHAP), puis découvrir ce qui s'est réellement passé.
+2. Comprendre : quelques questions dont la réponse est calculée en direct dans PostgreSQL.
+3. Base de données : les étapes de l'entrepôt et un aperçu de chaque table.
 
-Usage local uniquement : la console SQL ne peut pas écrire, mais elle n'a pas d'authentification.
+Aucune requête libre n'est acceptée : seules des requêtes écrites dans ce fichier sont exécutées.
 """
 
 from __future__ import annotations
@@ -27,7 +24,6 @@ import psycopg
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from psycopg import sql
-from pydantic import BaseModel
 
 from olist.ml.features import FEATURES
 from olist.settings import get_settings
@@ -219,27 +215,74 @@ def table(schema: str, table: str, limit: int = Query(50, ge=1, le=200)) -> Resp
     )
 
 
-# ------------------------------------------------------------------------------- 2. SQL
-class SqlQuery(BaseModel):
-    sql: str
+# ------------------------------------------------------------------------------- 2. questions
+# Requêtes fixes, choisies par identifiant : aucun SQL n'est accepté depuis le navigateur.
+QUESTIONS: dict[str, dict[str, str]] = {
+    "note": {
+        "title": "Un retard fait-il baisser la note du client ?",
+        "comment": "Note moyenne sur 5, selon que la commande est arrivée à l'heure ou en retard.",
+        "unit": "",
+        "sql": """select case when is_late then 'En retard' else 'À l''heure' end as livraison,
+       round(avg(review_score), 2) as note_moyenne
+from marts.fct_orders
+where is_late is not null
+group by is_late
+order by is_late;""",
+    },
+    "etats": {
+        "title": "Dans quelles régions les retards sont-ils fréquents ?",
+        "comment": "Part de commandes en retard dans les 10 États les plus touchés.",
+        "unit": " %",
+        "sql": """select customer_state as etat,
+       round(100.0 * avg(is_late::int), 1) as taux_retard
+from marts.fct_orders
+where is_late is not null
+group by customer_state
+having count(*) >= 500
+order by taux_retard desc
+limit 10;""",
+    },
+    "mois": {
+        "title": "Le risque change-t-il selon les mois ?",
+        "comment": "Part de commandes en retard par mois d'achat, de septembre 2017 à août 2018.",
+        "unit": " %",
+        "sql": """select to_char(purchased_at, 'MM/YYYY') as mois,
+       round(100.0 * avg(is_late::int), 1) as taux_retard
+from marts.fct_orders
+where is_late is not null
+  and purchased_at >= '2017-09-01' and purchased_at < '2018-09-01'
+group by to_char(purchased_at, 'MM/YYYY'), date_trunc('month', purchased_at)
+order by date_trunc('month', purchased_at);""",
+    },
+    "marge": {
+        "title": "Une promesse trop courte augmente-t-elle le risque ?",
+        "comment": "Part de retards selon la marge entre date promise et délai habituel.",
+        "unit": " %",
+        "sql": """select case when promise_slack_vs_lane_days < 0 then 'Trop courte'
+            when promise_slack_vs_lane_days < 10 then 'Marge de 0 à 10 j'
+            when promise_slack_vs_lane_days < 20 then 'Marge de 10 à 20 j'
+            else 'Plus de 20 j' end as marge,
+       round(100.0 * avg(is_late::int), 1) as taux_retard
+from ml.ml_order_features
+where is_late is not null and promise_slack_vs_lane_days is not null
+group by 1
+order by min(promise_slack_vs_lane_days);""",
+    },
+}
 
 
-@router.post("/demo/api/sql")
-def run_sql(q: SqlQuery) -> Response:
-    text = q.sql.strip()
-    if not text:
-        raise HTTPException(400, "requête vide")
-    try:
-        cols, rows = _run(text)
-    except psycopg.Error as exc:
-        msg = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
-        if isinstance(exc, psycopg.errors.ReadOnlySqlTransaction):
-            msg = "Console en lecture seule : seules les requêtes SELECT sont autorisées."
-        elif isinstance(exc, psycopg.errors.QueryCanceled):
-            msg = "Requête interrompue : plus de 20 secondes."
-        return _json({"error": msg})
-    truncated = len(rows) > MAX_ROWS
-    return _json({"columns": cols, "rows": rows[:MAX_ROWS], "truncated": truncated})
+@router.get("/demo/api/questions")
+def questions() -> Response:
+    return _json([{"id": k, "title": q["title"]} for k, q in QUESTIONS.items()])
+
+
+@router.get("/demo/api/questions/{question_id}")
+def answer(question_id: str) -> Response:
+    q = QUESTIONS.get(question_id)
+    if q is None:
+        raise HTTPException(404, "question inconnue")
+    cols, rows = _run(q["sql"])
+    return _json({**q, "columns": cols, "rows": rows})
 
 
 # ------------------------------------------------------------------------------- 3. prédiction

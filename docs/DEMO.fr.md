@@ -33,51 +33,25 @@ l'option `-v` efface la base.
 
 ## 2. L'interface de démo
 
-**Onglet 1 · Explorer la base.** Les couches de l'entrepôt de gauche à droite :
+- **Prédire** : choisir une vraie commande, voir son risque de retard et les trois raisons
+  principales, puis cliquer sur « Voir la réponse » pour découvrir ce qui s'est passé.
+- **Comprendre** : quatre questions simples, calculées en direct dans PostgreSQL. La requête SQL
+  de chaque réponse peut être affichée.
+- **Base de données** : les cinq étapes, des fichiers bruts à la table du modèle, avec un aperçu
+  de chaque table.
 
-`raw` → `staging` → `intermediate` → `marts` → `ml` → `serving`
+Pour écrire ses propres requêtes SQL, utiliser pgAdmin (section 3).
 
-Cliquer une couche, puis une table, affiche ses colonnes, leurs types, son nombre de lignes et
-les 50 premières lignes.
+### Scénario conseillé (3 minutes)
 
-**Onglet 2 · Requêtes SQL.** Une console en lecture seule (impossible de modifier ou de supprimer
-des données) avec 10 requêtes d'exemple prêtes à lancer :
+1. **Base de données** : ouvrir « Fichiers bruts », puis « Modèle ».
+2. **Comprendre** : « Un retard fait-il baisser la note du client ? », puis « Voir la requête SQL ».
+3. **Prédire** : « Les plus risquées », ouvrir une commande, demander l'avis du public, puis
+   afficher la réponse.
 
-- les volumes à chaque couche ;
-- l'impact du retard sur la note client ;
-- le taux de retard par État ;
-- une fonction de fenêtre ;
-- l'historique point-in-time d'un vendeur ;
-- le lissage bayésien ;
-- les contrôles qualité ;
-- les valeurs manquantes.
-
-Toute requête `SELECT` peut aussi être écrite à la main ; `Ctrl + Entrée` l'exécute.
-
-**Onglet 3 · Prédire un retard.** On choisit une commande de la période de test (juin–août 2018) :
-
-- au hasard ;
-- parmi les commandes livrées en retard ;
-- parmi les commandes livrées à l'heure ;
-- parmi les plus risquées selon le modèle.
-
-Pour cette commande, l'interface montre :
-
-- le risque prédit à l'achat ;
-- l'alerte ;
-- les facteurs qui font monter le risque (SHAP) ;
-- à côté, ce qui s'est réellement passé : date de livraison, retard, note du client.
-
-### Scénario conseillé (5 minutes)
-
-1. **Explorer** : montrer `raw.orders` (99 441 lignes, tout en texte), puis `marts.fct_orders`
-   (typé, enrichi, contrôles qualité), puis `ml.ml_order_features` (une ligne par commande).
-2. **SQL** : lancer « Volumes à chaque couche », puis « Le retard fait chuter la note ».
-3. **SQL** : lancer « Point-in-time : un vendeur dans le temps ». Les livraisons *connues*
-   augmentent plus lentement que les commandes *reçues* : on ne connaît un retard qu'après coup.
-   C'est ce qui évite la fuite d'information.
-4. **Prédire** : cliquer « Les plus risquées selon le modèle », ouvrir la première, lire les
-   raisons, puis comparer avec la réalité.
+Le modèle se trompe souvent sur une commande isolée : sur la période de test, environ 16 % des
+alertes sont de vrais retards, contre 4,6 % de retards en moyenne. Il sert à choisir quelles
+commandes surveiller en premier.
 
 ## 3. Voir la base avec pgAdmin (déjà installé)
 
